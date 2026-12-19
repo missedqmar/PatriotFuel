@@ -1,4 +1,5 @@
-import { parseInputToAnalysis } from '../lib/parse.js';
+import { escapeHtml } from '../ui/escapeHtml.js';
+import { parseInputToAnalysis, updateAnalysis } from '../lib/parse.js';
 import { getState, saveFood, setAnalysisResult } from '../state.js';
 import { runOcr } from '../lib/ocr.js';
 import { closeModal, openModal } from '../ui/modal.js';
@@ -26,32 +27,32 @@ const resultCard = (result) => {
       <div class="card-body gap-3">
         <div class="flex flex-wrap justify-between gap-2 items-start">
           <div>
-            <h3 class="text-xl font-semibold">${result.name_guess || 'Food result'}</h3>
-            <p class="text-sm opacity-70">Confidence: <span class="badge badge-outline">${result.parse_confidence || 'Low'}</span></p>
+            <h3 class="text-xl font-semibold">${escapeHtml(result.name_guess || 'Food result')}</h3>
+            <p class="text-sm opacity-70">Confidence: <span class="badge badge-outline">${escapeHtml(result.parse_confidence || 'Low')}</span></p>
           </div>
           <div class="text-right">
             <p class="text-sm opacity-70">PatriotFuel Protein Quality Score</p>
-            <p class="text-3xl font-bold">${result.quality_score ?? '-'}<span class="text-sm font-medium">/100</span></p>
+            <p class="text-3xl font-bold">${escapeHtml(result.quality_score ?? '-')}<span class="text-sm font-medium">/100</span></p>
           </div>
         </div>
 
         <div class="grid grid-cols-2 md:grid-cols-5 gap-2">
-          <div class="stat bg-base-200 rounded-box p-2"><div class="stat-title text-xs">Calories</div><div class="stat-value text-xl">${result.calories ?? '-'}</div></div>
-          <div class="stat bg-base-200 rounded-box p-2"><div class="stat-title text-xs">Protein</div><div class="stat-value text-xl">${result.protein_g ?? '-'}g</div></div>
-          <div class="stat bg-base-200 rounded-box p-2"><div class="stat-title text-xs">Carbs</div><div class="stat-value text-xl">${result.carbs_g ?? '-'}g</div></div>
-          <div class="stat bg-base-200 rounded-box p-2"><div class="stat-title text-xs">Fat</div><div class="stat-value text-xl">${result.fat_g ?? '-'}g</div></div>
-          <div class="stat bg-base-200 rounded-box p-2"><div class="stat-title text-xs">Fiber</div><div class="stat-value text-xl">${result.fiber_g ?? '-'}g</div></div>
+          <div class="stat bg-base-200 rounded-box p-2"><div class="stat-title text-xs">Calories</div><div class="stat-value text-xl">${escapeHtml(result.calories ?? '-')}</div></div>
+          <div class="stat bg-base-200 rounded-box p-2"><div class="stat-title text-xs">Protein</div><div class="stat-value text-xl">${escapeHtml(result.protein_g ?? '-')}g</div></div>
+          <div class="stat bg-base-200 rounded-box p-2"><div class="stat-title text-xs">Carbs</div><div class="stat-value text-xl">${escapeHtml(result.carbs_g ?? '-')}g</div></div>
+          <div class="stat bg-base-200 rounded-box p-2"><div class="stat-title text-xs">Fat</div><div class="stat-value text-xl">${escapeHtml(result.fat_g ?? '-')}g</div></div>
+          <div class="stat bg-base-200 rounded-box p-2"><div class="stat-title text-xs">Fiber</div><div class="stat-value text-xl">${escapeHtml(result.fiber_g ?? '-')}g</div></div>
         </div>
 
         <div class="text-sm space-y-1">
-          <p><strong>Serving:</strong> ${result.serving_size_text || 'Not found'}</p>
-          <p><strong>Primary protein source:</strong> ${result.primarySource || 'unknown'}</p>
-          <p><strong>Detected sources:</strong> ${(result.detectedSources || []).join(', ') || 'None detected'}</p>
-          <p><strong>BV reference:</strong> ${result.bv_reference ?? '-'}</p>
+          <p><strong>Serving:</strong> ${escapeHtml(result.serving_size_text || 'Not found')}</p>
+          <p><strong>Primary protein source:</strong> ${escapeHtml(result.primarySource || 'unknown')}</p>
+          <p><strong>Detected sources:</strong> ${escapeHtml((result.detectedSources || []).join(', ') || 'None detected')}</p>
+          <p><strong>BV reference:</strong> ${escapeHtml(result.bv_reference ?? '-')}</p>
         </div>
 
         <ul class="list-disc list-inside text-sm bg-base-200 rounded-box p-3">
-          ${(result.explanation || []).map((line) => `<li>${line}</li>`).join('')}
+          ${(result.explanation || []).map((line) => `<li>${escapeHtml(line)}</li>`).join('')}
         </ul>
 
         <div class="card-actions justify-end">
@@ -122,7 +123,7 @@ export const renderAnalyzePage = (mount) => {
       zone.innerHTML = `
         <input id="ocr-file" type="file" class="file-input file-input-bordered w-full max-w-lg" accept="image/*" />
         <progress id="ocr-progress" class="progress progress-primary w-full mt-3 hidden" value="0" max="100"></progress>
-        <textarea id="ocr-output" class="textarea textarea-bordered min-h-44 w-full mt-3" placeholder="OCR output appears here so you can edit it.">${ocrText}</textarea>
+        <textarea id="ocr-output" class="textarea textarea-bordered min-h-44 w-full mt-3" placeholder="OCR output appears here so you can edit it.">${escapeHtml(ocrText)}</textarea>
         <div class="mt-3 flex gap-2">
           <button class="btn" id="run-ocr-btn">Run OCR</button>
           <button class="btn btn-primary" id="analyze-ocr-btn">Analyze OCR text</button>
@@ -225,18 +226,17 @@ export const renderAnalyzePage = (mount) => {
           title: 'Edit analyzed fields',
           contentHtml: `
             <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
-              <label class="form-control"><span class="label-text">Name</span><input id="edit-name" class="input input-bordered" value="${currentResult.name_guess || ''}"/></label>
-              <label class="form-control"><span class="label-text">Serving</span><input id="edit-serving" class="input input-bordered" value="${currentResult.serving_size_text || ''}"/></label>
-              <label class="form-control"><span class="label-text">Calories</span><input id="edit-cal" class="input input-bordered" type="number" value="${currentResult.calories || 0}"/></label>
-              <label class="form-control"><span class="label-text">Protein (g)</span><input id="edit-protein" class="input input-bordered" type="number" value="${currentResult.protein_g || 0}"/></label>
-              <label class="form-control"><span class="label-text">Carbs (g)</span><input id="edit-carbs" class="input input-bordered" type="number" value="${currentResult.carbs_g || 0}"/></label>
-              <label class="form-control"><span class="label-text">Fat (g)</span><input id="edit-fat" class="input input-bordered" type="number" value="${currentResult.fat_g || 0}"/></label>
-              <label class="form-control md:col-span-2"><span class="label-text">Ingredients</span><textarea id="edit-ingredients" class="textarea textarea-bordered min-h-28">${currentResult.ingredients_text || ''}</textarea></label>
+              <label class="form-control"><span class="label-text">Name</span><input id="edit-name" class="input input-bordered" value="${escapeHtml(currentResult.name_guess || '')}"/></label>
+              <label class="form-control"><span class="label-text">Serving</span><input id="edit-serving" class="input input-bordered" value="${escapeHtml(currentResult.serving_size_text || '')}"/></label>
+              <label class="form-control"><span class="label-text">Calories</span><input id="edit-cal" class="input input-bordered" type="number" value="${escapeHtml(currentResult.calories || 0)}"/></label>
+              <label class="form-control"><span class="label-text">Protein (g)</span><input id="edit-protein" class="input input-bordered" type="number" value="${escapeHtml(currentResult.protein_g || 0)}"/></label>
+              <label class="form-control"><span class="label-text">Carbs (g)</span><input id="edit-carbs" class="input input-bordered" type="number" value="${escapeHtml(currentResult.carbs_g || 0)}"/></label>
+              <label class="form-control"><span class="label-text">Fat (g)</span><input id="edit-fat" class="input input-bordered" type="number" value="${escapeHtml(currentResult.fat_g || 0)}"/></label>
+              <label class="form-control md:col-span-2"><span class="label-text">Ingredients</span><textarea id="edit-ingredients" class="textarea textarea-bordered min-h-28">${escapeHtml(currentResult.ingredients_text || '')}</textarea></label>
             </div>
           `,
           onConfirm: () => {
-            currentResult = {
-              ...currentResult,
+            currentResult = updateAnalysis(currentResult, {
               name_guess: document.getElementById('edit-name').value,
               serving_size_text: document.getElementById('edit-serving').value,
               calories: numberValue(document.getElementById('edit-cal').value),
@@ -244,7 +244,7 @@ export const renderAnalyzePage = (mount) => {
               carbs_g: numberValue(document.getElementById('edit-carbs').value),
               fat_g: numberValue(document.getElementById('edit-fat').value),
               ingredients_text: document.getElementById('edit-ingredients').value
-            };
+            });
             setAnalysisResult(currentResult);
             mount.querySelector('#result-zone').innerHTML = resultCard(currentResult);
             closeModal();
