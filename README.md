@@ -1,69 +1,68 @@
-# PatriotFuel MVP
+# PatriotFuel
 
-PatriotFuel analyzes nutrition labels and ingredient text, estimates protein quality using BV-normalized scoring, and generates a 1-day meal plan that prioritizes high-quality protein.
+PatriotFuel is a browser app for comparing nutrition labels. Paste a label, correct any missing fields, and save the food to a local library. A one-day planner lists the servings it selected and calculates totals from the same food records you can inspect.
 
-## Tech
-- Vite + vanilla JavaScript SPA
-- Tailwind CSS + DaisyUI
-- Tesseract.js (in-browser OCR)
-- Cloudflare Worker proxy to Gemini (`gemini-2.0-flash`)
-- Supabase optional auth + sync (local-first app)
+The frontend uses vanilla JavaScript, Vite, Tailwind CSS and DaisyUI. Text analysis and the example planner run without API keys or a user account.
 
-## Setup
+## Try it locally
 
-### 1) Frontend
-```bash
-npm install
-cp .env.example .env
+Use Node.js 22 or newer with npm. From the repository root, run
+
+```sh
+npm ci
 npm run dev
 ```
 
-`VITE_WORKER_BASE_URL` should point to your worker URL, for local dev use `http://localhost:8787`.
+Open the URL printed by Vite. On **Analyze**, paste the following sample and click **Analyze**.
 
-### 2) Cloudflare Worker
-```bash
+```text
+Vanilla shake
+Serving Size: 1 scoop
+Calories 120
+Protein 24g
+Total Carbohydrate 4g
+Total Fat 1g
+Ingredients: Whey protein isolate, vanilla flavor
+```
+
+1. Look for 24 g of protein and whey isolate as the primary source.
+2. Choose **Edit fields**, replace the ingredients with `Collagen peptides` and save. The score and source should change together.
+3. Choose **Save to Library** and search for “Vanilla” under **Food Library**.
+4. Under **Meal Plan**, select **2 meals + 2 snacks** and generate a plan. Reload the page to see the saved plan.
+
+Food records, settings and the latest plan persist in this browser's local storage. Use sample data on a shared device.
+
+## How the results work
+
+- [Label parsing](src/lib/parse.js) looks for common English nutrition fields. Review the numbers before saving. The app stores missing amounts as zero when you save a food.
+- [Source detection](src/lib/scoring.js) prefers the earliest recognized ingredient. It uses a fixed biological value (BV) table to estimate a score. Unknown sources receive a default reference of 59. Ingredient order and keyword matches cannot establish exact protein composition.
+- [Meal planning](src/lib/mealPlan.js) checks food IDs and serving amounts and calculates totals locally. The local example picks one serving per slot using meal tags and scores. Saved items tagged only as `saved` generally won't be picked by this fallback. It does not optimize for calorie or protein targets.
+
+This is an educational prototype. Its scores and sample plans are not dietary recommendations.
+
+## Tests and build
+
+```sh
+npm test
+npm run build
+npm run preview
+```
+
+The tests use Node's built-in runner with no live API calls. Rebuild from source before previewing because the checked-in `dist/` is an older snapshot.
+
+## Optional integrations
+
+**Photo OCR.** Tesseract.js recognizes text in the browser. It may download worker and language files on first use. Check the text before choosing **Analyze OCR text**.
+
+**Cloudflare Worker.** Leave `VITE_WORKER_BASE_URL` unset to keep text analysis and plan generation local. If configured, hard-to-parse labels and webpage text can be sent to the worker for Gemini parsing. Plan requests include goals, targets and the available foods. The client falls back locally on request failure or an unusable plan.
+
+To run the worker locally, copy `.env.example` to `.env` in the project root and set `VITE_WORKER_BASE_URL=http://localhost:8787`. Copy `worker/.dev.vars.example` to `worker/.dev.vars`, then set `GEMINI_API_KEY` there. Keep that key out of all `VITE_` variables. Check that the model in [worker/src/index.js](worker/src/index.js) is available for your account. In a separate terminal run
+
+```sh
 cd worker
-npm install -D wrangler
-cp .dev.vars.example .dev.vars
 npx wrangler dev
 ```
 
-Add your `GEMINI_API_KEY` to `worker/.dev.vars`.
+Restart Vite after changing the environment. The default worker origin in [wrangler.toml](worker/wrangler.toml) expects the frontend at `http://localhost:5173`.
 
-### 3) Supabase (optional)
-If you want optional login + sync:
-1. Create a Supabase project.
-2. Run SQL from [supabase/schema.sql](supabase/schema.sql).
-3. Enable email magic link auth in Supabase Auth settings.
-4. Put values in `.env`:
-   - `VITE_SUPABASE_URL`
-   - `VITE_SUPABASE_ANON_KEY`
-
-If Supabase values are missing, the app still works fully local-first.
-
-## Worker Endpoints
-- `POST /api/parse` body: `{ "rawText": "..." }`
-- `POST /api/plan` body:
-  ```json
-  {
-    "goal": "lose_weight",
-    "proteinTarget": 140,
-    "calorieTarget": 2200,
-    "activityLevel": "moderate",
-    "template": "3m1s",
-    "availableFoods": []
-  }
-  ```
-
-## Demo Seed Scenario
-1. Open Analyze page, paste a collagen label text and click Analyze.
-2. Confirm low score and collagen explanation, then click Save to Library.
-3. Paste a whey isolate label text and Analyze.
-4. Confirm high score and save it.
-5. Open Meal Plan page and generate a 1-day plan.
-6. Observe reasoning showing preference toward higher-quality protein sources.
-
-## Notes
-- No medical claims are made.
-- UI includes educational-use disclaimer.
-- The app avoids any GLP-1 dosing advice.
+**Supabase.** For optional sign-in and sync, run [schema.sql](supabase/schema.sql) in a new Supabase project, enable email magic links, and set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in the frontend's `.env`. Signing in can upload foods already saved in this browser.

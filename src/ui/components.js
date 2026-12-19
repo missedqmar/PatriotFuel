@@ -11,12 +11,12 @@ export const createAppShell = () => {
   const shell = document.createElement('div');
   shell.className = 'min-h-screen';
   shell.innerHTML = `
-    <div class="navbar bg-base-100 border-b border-base-300 px-4 md:px-8 sticky top-0 z-30">
+    <div class="navbar flex-col md:flex-row bg-base-100 border-b border-base-300 px-4 md:px-8 sticky top-0 z-30">
       <div class="flex-1">
         <button id="pf-logo" class="btn btn-ghost text-xl normal-case">PatriotFuel</button>
       </div>
-      <div class="flex-none">
-        <div id="pf-nav" class="tabs tabs-boxed bg-base-200"></div>
+      <div class="w-full md:w-auto">
+        <div id="pf-nav" class="tabs tabs-boxed w-full grid-cols-2 sm:grid-cols-4 bg-base-200"></div>
       </div>
     </div>
     <main id="page-root" class="max-w-6xl mx-auto p-4 md:p-8"></main>
@@ -34,7 +34,7 @@ export const renderNavbar = (shell) => {
   nav.innerHTML = navItems
     .map(
       (item) => `
-      <button class="tab ${item.route === active ? 'tab-active' : ''}" data-route="${item.route}">
+      <button class="tab px-2 ${item.route === active ? 'tab-active' : ''}" data-route="${item.route}">
         ${item.label}
       </button>
     `

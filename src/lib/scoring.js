@@ -15,18 +15,24 @@ export const BV_REFERENCE = {
 
 const SOURCE_RULES = [
   { key: 'whey_isolate', label: 'whey isolate', terms: ['whey isolate', 'whey protein isolate', 'wpi'] },
-  { key: 'whole_egg', label: 'whole egg', terms: ['egg', 'egg white', 'whole egg'] },
+  { key: 'whole_egg', label: 'whole egg', terms: ['egg', 'eggs', 'egg white', 'whole egg'] },
   { key: 'milk', label: 'milk', terms: ['milk protein', 'skim milk', 'milk'] },
-  { key: 'casein', label: 'casein', terms: ['casein', 'micellar casein'] },
+  { key: 'casein', label: 'casein', terms: ['casein', 'micellar casein', 'caseinate'] },
   { key: 'chicken', label: 'chicken', terms: ['chicken', 'chicken breast'] },
   { key: 'beef', label: 'beef', terms: ['beef'] },
   { key: 'fish', label: 'fish', terms: ['fish', 'tuna', 'salmon', 'cod'] },
   { key: 'soy', label: 'soy', terms: ['soy', 'soy protein isolate', 'tofu', 'edamame', 'tempeh'] },
-  { key: 'pea', label: 'pea', terms: ['pea protein', 'pea isolate', 'pea'] },
+  { key: 'pea', label: 'pea', terms: ['pea protein', 'pea isolate', 'pea', 'peas'] },
   { key: 'rice', label: 'rice', terms: ['rice protein', 'brown rice protein', 'rice'] },
   { key: 'wheat_gluten', label: 'wheat gluten', terms: ['wheat gluten', 'seitan', 'gluten'] },
   { key: 'collagen', label: 'collagen', terms: ['collagen', 'collagen peptides', 'gelatin'] }
 ];
+
+// Match whole words so "pea" in "peanut" and "cod" in "barcode" do not count.
+const sourcePatterns = SOURCE_RULES.map((rule) => ({
+  label: rule.label,
+  pattern: new RegExp(`\\b(?:${rule.terms.join('|')})\\b`, 'i')
+}));
 
 export const getSourceRules = () => SOURCE_RULES;
 
@@ -37,26 +43,18 @@ export const qualityTier = (score) => {
 };
 
 export const detectProteinSources = ({ ingredientsText = '', name = '', rawText = '' }) => {
-  const haystack = `${ingredientsText} ${name} ${rawText}`.toLowerCase();
-  const ingredientOnly = (ingredientsText || '').toLowerCase();
+  const haystack = `${ingredientsText} ${name} ${rawText}`;
+  const found = sourcePatterns.filter(({ pattern }) => pattern.test(haystack));
 
-  const found = SOURCE_RULES.filter((rule) => rule.terms.some((term) => haystack.includes(term)));
-
-  let primary = null;
-  if (ingredientOnly) {
-    const indexed = [];
-    SOURCE_RULES.forEach((rule) => {
-      rule.terms.forEach((term) => {
-        const idx = ingredientOnly.indexOf(term);
-        if (idx >= 0) indexed.push({ rule, idx });
-      });
-    });
-    indexed.sort((a, b) => a.idx - b.idx);
-    if (indexed.length) primary = indexed[0].rule;
-  }
-
-  if (!primary && found.length) {
-    primary = found[0];
+  // Prefer the first named ingredient over the order of the reference table.
+  let primary = found[0];
+  let firstIndex = Infinity;
+  for (const source of found) {
+    const index = ingredientsText.search(source.pattern);
+    if (index >= 0 && index < firstIndex) {
+      primary = source;
+      firstIndex = index;
+    }
   }
 
   return {
